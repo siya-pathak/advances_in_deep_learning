@@ -116,6 +116,7 @@ class Linear4Bit(torch.nn.Module):
             weight = state_dict[f"{prefix}weight"]  # noqa: F841
             del state_dict[f"{prefix}weight"]
             # TODO: Quantize the weights and store them in self.weight_q4 and self.weight_norm
+            weight = weight.flatten()
             quantized, normalized = block_quantize_4bit(weight)
             #Keep my existing registered buffer, but copy these new values into it.
             self.weight_q4.copy_(quantized)
