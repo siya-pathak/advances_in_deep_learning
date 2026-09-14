@@ -16,7 +16,7 @@ class QLoRALinear(Linear4Bit):
         bias: bool = True,
     ) -> None:
         super().__init__(in_features, out_features, bias, group_size)
-        
+        self.requires_grad_(False)
 
         # TODO: Implement LoRA, initialize the layers, and make sure they are trainable
         # Keep the LoRA layers in float32
