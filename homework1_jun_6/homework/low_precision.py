@@ -88,8 +88,11 @@ class Linear4Bit(torch.nn.Module):
         # persistent=False makes sure the buffer is not saved or loaded. The bignet has a parameters
         # called "weight" that we need to quantize when the model is loaded.
         self.register_buffer(
-            "weight_q4",
-            #number of groups, number of packed bytes per group
+            "weight_q4", 
+            #out_features * in_features // group_size = number of groups
+            # Each group contains `group_size` weights.
+            # At 4 bits per weight, 2 weights fit in 1 byte,
+            # so each group needs `group_size // 2` bytes.
             torch.zeros(out_features * in_features // group_size, group_size // 2, dtype=torch.int8),
             persistent=False,
         )
