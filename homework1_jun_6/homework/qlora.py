@@ -30,7 +30,7 @@ class QLoRALinear(Linear4Bit):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         # TODO: Forward. Make sure to cast inputs to self.linear_dtype and the output back to x.dtype
         
-        return super().forward(x)+ (1 / self.lora_dim)*self.lora_b(self.lora_a(x))
+        return super().forward(x)+ self.lora_b(self.lora_a(x))
 
 
 class QLoRABigNet(torch.nn.Module):
