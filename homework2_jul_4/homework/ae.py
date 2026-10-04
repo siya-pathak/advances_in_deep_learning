@@ -84,6 +84,9 @@ class PatchAutoEncoderBase(abc.ABC):
         where h = H // patch_size, w = W // patch_size and bottleneck is the size of the
         AutoEncoders bottleneck.
         """
+        
+
+
 
     @abc.abstractmethod
     def decode(self, x: torch.Tensor) -> torch.Tensor:
@@ -114,22 +117,54 @@ class PatchAutoEncoder(torch.nn.Module, PatchAutoEncoderBase):
 
         def __init__(self, patch_size: int, latent_dim: int, bottleneck: int):
             super().__init__()
-            raise NotImplementedError()
+            self.patch_conv1 = torch.nn.Conv2d(3, out_channels=latent_dim, kernel_size=patch_size, stride=patch_size, bias=False)
+            self.batch_norm = torch.nn.BatchNorm2d(latent_dim, bias=False)
+            self.nl = torch.nn.GELU()
+            self.patch_conv2 = torch.nn.Conv2d(latent_dim, bottleneck, kernel_size = 3, padding = 1, bias = False)
 
         def forward(self, x: torch.Tensor) -> torch.Tensor:
-            raise NotImplementedError()
-
+            return chw_to_hwc(
+              self.patch_conv2(
+                self.nl(
+                  self.batch_norm(
+                    self.patch_conv1(
+                      hwc_to_chw(x)
+                    )
+                  )
+                )
+              )
+            )
+#i have created symmetry here which was not necessary they both learn in their own way, 
+#as long as the dimension consistency is there symmetry is not an architectural requirement
     class PatchDecoder(torch.nn.Module):
         def __init__(self, patch_size: int, latent_dim: int, bottleneck: int):
             super().__init__()
-            raise NotImplementedError()
+            self.unpatch_conv2 = torch.nn.ConvTranspose2d(bottleneck, latent_dim, kernel_size=3, padding =1,  bias = False)
+            self.batch_norm = torch.nn.BatchNorm2d(latent_dim, bias=False)
+            self.nl = torch.nn.GELU()
+            self.unpatch_conv1 = torch.nn.ConvTranspose2d(latent_dim, 3, patch_size, patch_size, bias = False)
 
         def forward(self, x: torch.Tensor) -> torch.Tensor:
-            raise NotImplementedError()
+            return chw_to_hwc(
+              self.unpatch_conv1(
+                self.nl(
+                  self.batch_norm(
+                    self.unpatch_conv2(
+                      hwc_to_chw(x)
+                    )
+                  )
+                )
+              )
+            )
 
     def __init__(self, patch_size: int = 25, latent_dim: int = 128, bottleneck: int = 128):
         super().__init__()
-        raise NotImplementedError()
+        self.patch_size = patch_size
+        self.latent_dim = latent_dim
+        self.bottleneck = bottleneck
+        self.encoder = self.PatchEncoder(patch_size, latent_dim, bottleneck)
+        self.decoder = self.PatchDecoder(patch_size, latent_dim, bottleneck)
+        self.loss = torch.nn.MSELoss()
 
     def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
         """
@@ -137,10 +172,13 @@ class PatchAutoEncoder(torch.nn.Module, PatchAutoEncoderBase):
         minimize (or even just visualize).
         You can return an empty dictionary if you don't have any additional terms.
         """
-        raise NotImplementedError()
+        x_recons = self.decoder(self.encoder(x))
+        loss = self.loss(x_recons, x)
+        return (x_recons, {"reconstruction_loss": loss})
 
     def encode(self, x: torch.Tensor) -> torch.Tensor:
-        raise NotImplementedError()
+      return self.encoder(x)
+        
 
     def decode(self, x: torch.Tensor) -> torch.Tensor:
-        raise NotImplementedError()
+      return self.decoder(x)
