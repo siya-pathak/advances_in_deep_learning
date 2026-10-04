@@ -117,8 +117,7 @@ class PatchAutoEncoder(torch.nn.Module, PatchAutoEncoderBase):
 
         def __init__(self, patch_size: int, latent_dim: int, bottleneck: int):
             super().__init__()
-            self.patch_conv1 = torch.nn.Conv2d(3, out_channels=latent_dim, kernel_size=patch_size, stride=patch_size, bias=False)
-            self.batch_norm = torch.nn.BatchNorm2d(latent_dim)
+            self.patch_conv1 = torch.nn.Conv2d(3, out_channels=latent_dim, kernel_size=patch_size, stride=patch_size, bias=True)
             self.nl = torch.nn.GELU()
             self.patch_conv2 = torch.nn.Conv2d(latent_dim, bottleneck, kernel_size = 3, padding = 1, bias = False)
 
@@ -126,11 +125,9 @@ class PatchAutoEncoder(torch.nn.Module, PatchAutoEncoderBase):
             return chw_to_hwc(
               self.patch_conv2(
                 self.nl(
-                  self.batch_norm(
                     self.patch_conv1(
                       hwc_to_chw(x)
                     )
-                  )
                 )
               )
             )
@@ -139,8 +136,7 @@ class PatchAutoEncoder(torch.nn.Module, PatchAutoEncoderBase):
     class PatchDecoder(torch.nn.Module):
         def __init__(self, patch_size: int, latent_dim: int, bottleneck: int):
             super().__init__()
-            self.unpatch_conv2 = torch.nn.ConvTranspose2d(bottleneck, latent_dim, kernel_size=3, padding =1,  bias = False)
-            self.batch_norm = torch.nn.BatchNorm2d(latent_dim)
+            self.unpatch_conv2 = torch.nn.ConvTranspose2d(bottleneck, latent_dim, kernel_size=3, padding =1,  bias = True)
             self.nl = torch.nn.GELU()
             self.unpatch_conv1 = torch.nn.ConvTranspose2d(latent_dim, 3, patch_size, patch_size, bias = False)
 
@@ -148,11 +144,9 @@ class PatchAutoEncoder(torch.nn.Module, PatchAutoEncoderBase):
             return chw_to_hwc(
               self.unpatch_conv1(
                 self.nl(
-                  self.batch_norm(
                     self.unpatch_conv2(
                       hwc_to_chw(x)
                     )
-                  )
                 )
               )
             )
