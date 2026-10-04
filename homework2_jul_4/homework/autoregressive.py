@@ -55,10 +55,48 @@ class AutoregressiveModel(torch.nn.Module, Autoregressive):
 
     def __init__(self, d_latent: int = 128, n_tokens: int = 2**10):
         super().__init__()
-        raise NotImplementedError()
+        self.transformer = torch.nn.TransformerEncoderLayer(d_latent, nhead=8, batch_first=True) #dhead = dmodel(embedding size = 128)/desired size of head
+        self.token_embd = torch.nn.Embedding(n_tokens, d_latent)
+        self.linear = torch.nn.Linear(d_latent, n_tokens)
 
     def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
-        raise NotImplementedError()
+        # input x is (B, h, w)
+        B, H, W = x.shape
+        targets = x.flatten()
+        x = torch.flatten(x, start_dim=1, end_dim=2) #flatten each image into h*w values
+        x = self.token_embd(x) # input x is (B, h* w)
+        #we get embeddings for each of the x which makes it, (B, h* w, d_latent)
+        
+        #shift by 1, x cant look at itself and future [START, EMB1, EMB2 and so on needs to be the generation]
+        start = torch.zeros(B, 1, self.token_embd.embedding_dim, device=x.device)
+        x = torch.cat([start, x[:, :-1, :]], dim=1)
+        mask = torch.nn.Transformer.generate_square_subsequent_mask(H*W).to(x.device)
 
-    def generate(self, B: int = 1, h: int = 30, w: int = 20, device=None) -> torch.Tensor:  # noqa
-        raise NotImplementedError()
+        x = self.transformer(x, src_mask = mask, is_causal=True)
+        #x is now B, h*w, d_latent they have all worked on the attention part, 
+        #have understood affinities, now for the actual computations
+
+        #we now send each of these tokens(B, H*W) of size d_latent and get the probability for the next possible token
+        logits = self.linear(x)
+        loss = torch.nn.functional.cross_entropy(
+          logits.flatten(0, 1), #(b*h*w, n_tokens)
+          targets
+        )
+        logits = logits.reshape(B, H,  W, -1)
+        #output is (B, H, W, n_tokens)
+        return logits, {"loss": loss}
+
+    def generate(self, B: int = 1, h: int = 20, w: int = 30, device=None) -> torch.Tensor:  # noqa
+        x = torch.zeros((B, h, w), dtype = torch.long, device=device)
+        #return multinomial sampling 
+        for i in range (h*w):
+          logits, output = self(x)
+          loss = output["loss"]
+          logits = logits.flatten(1, 2)   # (B, H*W, n_tokens)
+          logits = logits[:, i, :]
+          probability = torch.nn.functional.softmax(logits, dim=-1)
+          idx_next = torch.multinomial(probability, num_samples=1)
+          x.flatten(1,2)[:, i] = idx_next.squeeze(-1) #idx_next.shape = (B, 1)
+        return x
+
+
