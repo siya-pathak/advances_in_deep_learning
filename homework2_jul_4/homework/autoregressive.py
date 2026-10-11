@@ -62,7 +62,7 @@ class AutoregressiveModel(torch.nn.Module, Autoregressive):
     def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
         # input x is (B, h, w)
         B, H, W = x.shape
-        targets = x.flatten()
+        
         x = torch.flatten(x, start_dim=1, end_dim=2) #flatten each image into h*w values
         x = self.token_embd(x) # input x is (B, h* w)
         #we get embeddings for each of the x which makes it, (B, h* w, d_latent)
@@ -78,13 +78,10 @@ class AutoregressiveModel(torch.nn.Module, Autoregressive):
 
         #we now send each of these tokens(B, H*W) of size d_latent and get the probability for the next possible token
         logits = self.linear(x)
-        loss = torch.nn.functional.cross_entropy(
-          logits.flatten(0, 1), #(b*h*w, n_tokens)
-          targets
-        )
+        
         logits = logits.reshape(B, H,  W, -1)
         #output is (B, H, W, n_tokens)
-        return logits, {"loss": loss}
+        return logits, {}
 
     def generate(self, B: int = 1, h: int = 20, w: int = 30, device=None) -> torch.Tensor:  # noqa
         x = torch.zeros((B, h, w), dtype = torch.long, device=device)
@@ -93,8 +90,7 @@ class AutoregressiveModel(torch.nn.Module, Autoregressive):
         self.eval()
         with torch.no_grad():
           for i in range (h*w):
-            logits, output = self(x)
-            loss = output["loss"]
+            logits, _ = self(x)
             logits = logits.flatten(1, 2)   # (B, H*W, n_tokens)
             logits = logits[:, i, :]
             probability = torch.nn.functional.softmax(logits, dim=-1)
