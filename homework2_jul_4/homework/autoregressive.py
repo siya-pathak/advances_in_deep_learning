@@ -68,7 +68,7 @@ class AutoregressiveModel(torch.nn.Module, Autoregressive):
         #we get embeddings for each of the x which makes it, (B, h* w, d_latent)
         
         #shift by 1, x cant look at itself and future [START, EMB1, EMB2 and so on needs to be the generation]
-        start = torch.zeros(B, 1, self.token_embd.embedding_dim, device=x.device)
+        start = torch.zeros(B, 1, self.token_embd.embedding_dim, device=x.device, dtype = x.dtype)
         x = torch.cat([start, x[:, :-1, :]], dim=1)
         mask = torch.nn.Transformer.generate_square_subsequent_mask(H*W).to(x.device)
 
@@ -89,14 +89,16 @@ class AutoregressiveModel(torch.nn.Module, Autoregressive):
     def generate(self, B: int = 1, h: int = 20, w: int = 30, device=None) -> torch.Tensor:  # noqa
         x = torch.zeros((B, h, w), dtype = torch.long, device=device)
         #return multinomial sampling 
-        for i in range (h*w):
-          logits, output = self(x)
-          loss = output["loss"]
-          logits = logits.flatten(1, 2)   # (B, H*W, n_tokens)
-          logits = logits[:, i, :]
-          probability = torch.nn.functional.softmax(logits, dim=-1)
-          idx_next = torch.multinomial(probability, num_samples=1)
-          x.flatten(1,2)[:, i] = idx_next.squeeze(-1) #idx_next.shape = (B, 1)
+        was_training = self.training #true or false
+        self.eval()
+        with torch.no_grad():
+          for i in range (h*w):
+            logits, output = self(x)
+            loss = output["loss"]
+            logits = logits.flatten(1, 2)   # (B, H*W, n_tokens)
+            logits = logits[:, i, :]
+            probability = torch.nn.functional.softmax(logits, dim=-1)
+            idx_next = torch.multinomial(probability, num_samples=1)
+            x.flatten(1,2)[:, i] = idx_next.squeeze(-1) #idx_next.shape = (B, 1)
+        self.train(was_training) #switch back to training/no training
         return x
-
-
