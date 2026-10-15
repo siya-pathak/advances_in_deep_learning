@@ -118,11 +118,8 @@ class BaseLLM:
         inputs = inputs.to(self.model.device)
         outputs = self.model.generate(**inputs, max_new_tokens=50, do_sample=do_sample, temperature=temperature, num_return_sequences=num_return_sequences,eos_token_id=self.tokenizer.eos_token_id)
         outputs = outputs[:, len(inputs["input_ids"][0]) :]
-        outputs = self.tokenizer.batch_decode(outputs)
-        print(self.tokenizer.eos_token)
-        print(self.tokenizer.eos_token_id)
-        print(self.tokenizer.convert_tokens_to_ids("<|im_end|>"))
-        if num_return_sequences:
+        outputs = self.tokenizer.batch_decode(outputs, skip_special_tokens=True)
+        if num_return_sequences > 1:
           outputs = [outputs[i : i + num_return_sequences] for i in range(0, len(outputs), num_return_sequences)]
         return outputs
 
