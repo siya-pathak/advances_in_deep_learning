@@ -43,10 +43,16 @@ class BaseLLM:
         - decode the outputs with self.tokenizer.decode
 
         """
-        inputs = self.tokenizer(prompt, return_tensors="pt")
-        outputs = self.model.generate(**inputs) #self.model.generate() returns token IDs, usually shaped (batch_size, sequence_length)
-        outputs = self.tokenizer.decode(outputs[0]) #decode expects a single sequence
-        return outputs
+        inputs = self.tokenizer(prompt, return_tensors="pt").to(self.device)
+        outputs = self.model.generate(
+            **inputs,
+            max_new_tokens=50,
+            do_sample=False,
+            eos_token_id=self.tokenizer.eos_token_id,
+            pad_token_id=self.tokenizer.pad_token_id,
+        )
+        new_tokens = outputs[0][inputs["input_ids"].shape[1]:]  # drop the prompt
+        return self.tokenizer.decode(new_tokens, skip_special_tokens=True)
 
     @overload
     def batched_generate(
@@ -111,17 +117,21 @@ class BaseLLM:
           do_sample=True
         else:
           do_sample=False
-        if num_return_sequences is None:
-          num_return_sequences = 1
+        return_nested = num_return_sequences is not None 
+        num_return_sequences = num_return_sequences or 1
         self.tokenizer.padding_side = "left"
         inputs = self.tokenizer(prompts, padding = True, return_tensors="pt")
         inputs = inputs.to(self.model.device)
         outputs = self.model.generate(**inputs, max_new_tokens=50, do_sample=do_sample, temperature=temperature, num_return_sequences=num_return_sequences,eos_token_id=self.tokenizer.eos_token_id)
         outputs = outputs[:, len(inputs["input_ids"][0]) :]
         outputs = self.tokenizer.batch_decode(outputs, skip_special_tokens=True)
-        if num_return_sequences > 1:
-          outputs = [outputs[i : i + num_return_sequences] for i in range(0, len(outputs), num_return_sequences)]
+        if return_nested:
+          outputs = [
+              outputs[i : i + num_return_sequences]
+              for i in range(0, len(outputs), num_return_sequences)
+          ]
         return outputs
+        
 
 
     def answer(self, *questions) -> list[float]:
