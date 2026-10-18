@@ -35,8 +35,8 @@ def train_model(
         target_modules="all-linear",
         bias="none",
         task_type="CAUSAL_LM",
-        r=24,
-        lora_alpha=120,
+        r=8,
+        lora_alpha=40,
     )
     model = get_peft_model(base_model.model, peft_config)
     model.enable_input_require_grads()
