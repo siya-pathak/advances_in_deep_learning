@@ -9,9 +9,9 @@ def generate_dataset(output_json: str, oversample: int = 10, temperature: float 
     cot_model = CoTModel() 
     train_data = Dataset("train") 
     questions = [item[0] for item in train_data]
-
+    prompts = [cot_model.format_prompt(q) for q in questions]
     generations = cot_model.batched_generate(
-        questions, num_return_sequences=oversample, temperature=temperature
+        prompts, num_return_sequences=oversample, temperature=temperature
     )
 
     results = []
