@@ -3,7 +3,7 @@ from typing import overload
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-checkpoint = "HuggingFaceTB/SmolLM2-360M-Instruct"
+checkpoint = "HuggingFaceTB/SmolLM2-1.7B-Instruct"
 
 device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
 
@@ -123,7 +123,7 @@ class BaseLLM:
         self.tokenizer.padding_side = "left"
         inputs = self.tokenizer(prompts, padding = True, return_tensors="pt")
         inputs = inputs.to(self.model.device)
-        outputs = self.model.generate(**inputs, max_new_tokens=50, do_sample=do_sample, temperature=temperature, num_return_sequences=num_return_sequences,eos_token_id=self.tokenizer.eos_token_id)
+        outputs = self.model.generate(**inputs, max_new_tokens=128, do_sample=do_sample, temperature=temperature, num_return_sequences=num_return_sequences,eos_token_id=self.tokenizer.eos_token_id)
         outputs = outputs[:, len(inputs["input_ids"][0]) :]
         outputs = self.tokenizer.batch_decode(outputs, skip_special_tokens=True)
         if return_nested:
