@@ -1,7 +1,6 @@
 from .base_llm import BaseLLM
 from .data import Dataset, benchmark
 
-
 def load() -> BaseLLM:
     from pathlib import Path
 
@@ -55,7 +54,9 @@ def format_example(prompt: str, answer: str) -> dict[str, str]:
     """
     Construct a question / answer pair. Consider rounding the answer to make it easier for the LLM.
     """
-    raise NotImplementedError()
+    messages = {"question": prompt, "answer": f"<answer>{round(float(answer), 3)}</answer>"}
+    return messages
+    
 
 
 class TokenizedDataset:
@@ -83,8 +84,34 @@ class TokenizedDataset:
 def train_model(
     output_dir: str,
     **kwargs,
-):
-    raise NotImplementedError()
+):  
+    from peft import LoraConfig, get_peft_model
+    from transformers import TrainingArguments
+    from transformers import Trainer
+
+    base_model = BaseLLM()
+    peft_config = LoraConfig(
+      target_modules="all-linear", 
+      bias="none", #frozen layers have learned sufficient bias terms
+      task_type="CAUSAL_LM",
+      r=8,
+      lora_alpha=40,
+    )
+    model = get_peft_model(base_model.model, peft_config)
+    model.enable_input_require_grads()
+
+    args = TrainingArguments(
+      gradient_checkpointing=True,
+      learning_rate=1e-3,
+      **kwargs,
+      output_dir=output_dir, 
+      logging_dir=output_dir, 
+      report_to="tensorboard"
+    )
+    train_data = TokenizedDataset(base_model.tokenizer, Dataset("train"), format_example)
+    trainer = Trainer(model=model, args=args, train_dataset=train_data)
+    trainer.train()
+    trainer.save_model(output_dir)
     test_model(output_dir)
 
 
