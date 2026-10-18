@@ -100,14 +100,19 @@ def train_model(
     model = get_peft_model(base_model.model, peft_config)
     model.enable_input_require_grads()
 
-    args = TrainingArguments(
+    defaults = dict(
+      output_dir=output_dir,
+      logging_dir=output_dir,
+      report_to="tensorboard",
       gradient_checkpointing=True,
-      learning_rate=1e-3,
-      **kwargs,
-      output_dir=output_dir, 
-      logging_dir=output_dir, 
-      report_to="tensorboard"
+      learning_rate=2e-4,
+      num_train_epochs=5,
+      per_device_train_batch_size=32,
+      logging_steps=10,
+      save_strategy="no",
     )
+    defaults.update(kwargs)
+    args = TrainingArguments(**defaults)
     train_data = TokenizedDataset(base_model.tokenizer, Dataset("train"), format_example)
     trainer = Trainer(model=model, args=args, train_dataset=train_data)
     trainer.train()
