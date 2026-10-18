@@ -26,21 +26,27 @@ def tokenize(tokenizer, question: str, answer: str):
     the answer.
     """
     full_text = f"{question} {answer}{tokenizer.eos_token}"
-
+    #Right padding means pad tokens go after the real text. 
+    #That’s the standard choice for training causal LMs. (Left padding is usually for batched generation, 
+    #where you want the real text to end right next to where the model starts generating.)
     tokenizer.padding_side = "right"
     tokenizer.pad_token = tokenizer.eos_token
     full = tokenizer(full_text, padding="max_length", truncation=True, max_length=128)
-
+    #You also get an attention_mask: 1 for real tokens, 0 for padding.
     input_ids = full["input_ids"]
     question_len = len(tokenizer(question)["input_ids"])
 
     # Create labels: mask out the prompt part
+    #we don't supervise on the questions_len
     labels = [-100] * question_len + input_ids[question_len:]
 
+    # 6. Also mask the padding. attention_mask == 0 marks padding positions.
+    #    The real EOS has mask 1, so its label survives and the model
+    #    is trained to predict it.
     for i in range(len(labels)):
         if full["attention_mask"][i] == 0:
             labels[i] = -100
-
+    #has input_ids, attention_mask, labels
     full["labels"] = labels
     return full
 
