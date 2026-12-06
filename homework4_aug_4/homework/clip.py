@@ -106,6 +106,7 @@ class CLIP(nn.Module):
         text_dim = text_encoder.config.hidden_size       
         self.vision_proj = nn.Linear(vision_dim, proj_dim, bias=False)
         self.text_proj = nn.Linear(text_dim, proj_dim, bias=False)
+        self.logit_scale = nn.Parameter(torch.tensor(1.0 / temperature).log())
 
     def encode_image(self, image: torch.Tensor) -> torch.Tensor:
         return self.vision_encoder(image)
@@ -163,50 +164,30 @@ class CLIP(nn.Module):
         self.vision_encoder.embeddings.register_forward_hook(make_inputs_require_grads)
         self.text_encoder.get_input_embeddings().register_forward_hook(make_inputs_require_grads)
 
-    def forward(
-        self,
-        pixel_values: torch.Tensor,
-        input_ids: torch.Tensor,
-        attention_mask: torch.Tensor = None,
-        labels: torch.Tensor = None,
-        **kwargs,
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        """
-        Forward pass for the CLIP model.
-        Args:
-            pixel_values: The pixel values of the image.
-            input_ids: The input ids of the text.
-            attention_mask: The attention mask of the text.
-            labels: The labels for the text features.
-            (NOTE: you don't need to use the variable `labels`, this is just for compatibility with the Trainer class)
-            (Hint: refer to returned values of the __getitem__ method in the CaptionDatasetForTraining class)
-        Returns:
-            TODO: think about the what values should be returned
-        """
-        image_features = self.vision_encoder(pixel_values)
-        text_features = self.text_encoder(
-            input_ids=input_ids,
-            attention_mask=attention_mask
-        )
+    def forward(self, pixel_values, input_ids, attention_mask=None, labels=None, **kwargs):
+
+      pixel_values = pixel_values.to(next(self.vision_encoder.parameters()).dtype)
+
+      # image: (B, 3, 192, 192) -> (B, num_patches, 768) -> mean over patches
+      v = self.vision_encoder(pixel_values).last_hidden_state.mean(dim=1)
+
+      # text: (B, L) -> (B, L, 576) -> masked mean over tokens
+      t = self.text_encoder(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state
+      if attention_mask is None:
+          attention_mask = torch.ones_like(input_ids)
+      m = attention_mask.unsqueeze(-1).to(t.dtype)
+      t = (t * m).sum(dim=1) / m.sum(dim=1).clamp(min=1)
+
+      v = F.normalize(self.vision_proj(v), dim=-1)
+      t = F.normalize(self.text_proj(t), dim=-1)
+      return v, t, self.logit_scale
 
 
-def compute_clip_loss(
-    outputs: tuple[torch.Tensor, torch.Tensor, torch.Tensor],
-    labels: torch.Tensor,
-    num_items_in_batch: int | None = None,
-) -> torch.Tensor:
-    """
-    Compute the loss for the CLIP model.
-    Args:
-        outputs: A tuple containing the outputs of CLIP.forward().
-        labels: The labels for the text features.
-        (NOTE: you don't need to use the variable `labels`, this is just for compatibility with the Trainer class)
-        num_items_in_batch: The number of items in the batch.
-        (NOTE: you don't need to use the variable `num_items_in_batch`, this is just for compatibility with Trainer)
-    Returns:
-        The loss for the CLIP model.
-    """
-    raise NotImplementedError("Not implemented")
+def compute_clip_loss(outputs, labels, num_items_in_batch=None):
+    v, t, logit_scale = outputs
+    logits = logit_scale.exp().clamp(max=100) * v @ t.T      # (B, B)
+    targets = torch.arange(logits.shape[0], device=logits.device)
+    return (F.cross_entropy(logits, targets) + F.cross_entropy(logits.T, targets)) / 2
 
 
 def get_target_modules_for_lora(model: nn.Module) -> list[str]:
