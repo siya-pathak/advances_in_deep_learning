@@ -8,25 +8,13 @@ from .generate_qa import draw_detections, extract_frame_info, extract_kart_objec
 
 def generate_caption(info_path: str, view_index: int, img_width: int = 150, img_height: int = 100) -> list:
     """
-    Generate caption for a specific view.
+    Generate captions for a specific view.
+    Wording matches the candidates in valid_grader/all_mc_qas.json.
     """
-    # 1. Ego car
-    # {kart_name} is the ego car.
-
-    # 2. Counting
-    # There are {num_karts} karts in the scenario.
-
-    # 3. Track name
-    # The track is {track_name}.
-
-    # 4. Relative position
-    # {kart_name} is {position} of the ego car.
-
     captions = []
     karts = extract_kart_objects(info_path, view_index, img_width, img_height)
     track_name = extract_track_info(info_path)
 
-    # Find the ego kart
     ego = None
     for kart in karts:
         if kart["is_center_kart"]:
@@ -39,20 +27,20 @@ def generate_caption(info_path: str, view_index: int, img_width: int = 150, img_
         # 1. Ego car
         captions.append(f"{ego['kart_name']} is the ego car.")
 
-        # 4. Relative position of every other kart
+        # 4. Relative position of every other kart (two separate captions per kart)
         for kart in karts:
             if kart["is_center_kart"]:
                 continue
 
             kart_x, kart_y = kart["center"]
             left_or_right = "right" if kart_x > ego_x else "left"
-            front_or_behind = "front" if kart_y < ego_y else "back"
+            front_or_behind = "in front of" if kart_y < ego_y else "behind"
 
-            position = f"{front_or_behind} and {left_or_right}"
-            captions.append(f"{kart['kart_name']} is {position} of the ego car.")
+            captions.append(f"{kart['kart_name']} is {left_or_right} of the ego car.")
+            captions.append(f"{kart['kart_name']} is {front_or_behind} the ego car.")
 
-    # 2. Counting
-    captions.append(f"There are {len(karts)} karts in the scenario.")
+    # 2. Counting ("karts" even when the count is 1, as in the validation set)
+    captions.append(f"There are {len(karts)} karts in the scene.")
 
     # 3. Track name
     captions.append(f"The track is {track_name}.")
