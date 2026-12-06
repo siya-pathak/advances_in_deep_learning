@@ -360,8 +360,41 @@ You probably need to add additional commands to Fire below.
 """
 
 
+def generate_dataset(dataset_dir: str):
+    import json
+    from pathlib import Path
+    input_path = Path(dataset_dir)
+    info_files = sorted(list(input_path.glob("*_info.json")))
+    print(f"Found {len(info_files)} info files in {dataset_dir}.")
+
+    all_qa_data = []
+    for idx, info_file in enumerate(info_files):
+        base_name = info_file.stem.replace("_info", "")
+        images = sorted(list(input_path.glob(f"{base_name}_*_im.jpg")))
+        for img_file in images:
+            try:
+                view_index = int(img_file.stem.split("_")[1])
+            except (IndexError, ValueError):
+                continue
+            qa_pairs = generate_qa_pairs(str(info_file), view_index)
+            for qa in qa_pairs:
+                all_qa_data.append({
+                    "image_path": str(img_file.relative_to(input_path.parent.parent)),
+                    "question": qa["question"],
+                    "answer": qa["answer"]
+                })
+
+    # The dataset loader expects qa_pairs.json at data/train/qa_pairs.json or inside the split folder
+    output_file = input_path / "qa_pairs.json"
+    with open(output_file, "w") as f:
+        json.dump(all_qa_data, f, indent=2)
+    print(f"Successfully saved {len(all_qa_data)} QA pairs to {output_file}")
+
 def main():
-    fire.Fire({"check": check_qa_pairs})
+    fire.Fire({
+        "check": check_qa_pairs,
+        "generate": generate_dataset
+    })
 
 
 if __name__ == "__main__":
