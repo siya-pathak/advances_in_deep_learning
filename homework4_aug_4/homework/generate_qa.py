@@ -255,8 +255,24 @@ def generate_qa_pairs(info_path: str, view_index: int, img_width: int = 150, img
     # How many karts are to the right of the ego car?
     # How many karts are in front of the ego car?
     # How many karts are behind the ego car?
+    qa = []
+    karts = extract_kart_objects(info_path, view_index)
+    track_name = extract_track_info(info_path)
+    for kart in karts:
+      if kart["is_center_kart"]:
+        ego = kart["kart_name"]
+        ego_x = kart["center"][0]
+        ego_y = kart["center"][1]
+        qa.append({"question": "What kart is the ego car?", "answer": ego})
+      if not kart["is_center_kart"]:
+        qa.append()
 
-    raise NotImplementedError("Not implemented")
+    qa.append({"question": "How many karts are there in the scenario?", "answer": str(len(karts))})
+    qa.append({"question": "What track is this?", "answer": track_name})
+    
+    
+
+    return qa
 
 
 def check_qa_pairs(info_file: str, view_index: int):
