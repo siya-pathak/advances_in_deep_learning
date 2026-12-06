@@ -91,32 +91,35 @@ You probably need to add additional commands to Fire below.
 """
 def generate_dataset(dataset_dir: str):
     import json
-    from pathlib import Path
+    import os
 
     input_path = Path(dataset_dir)
-    info_files = sorted(list(input_path.glob("*_info.json")))
-    print(f"Found {len(info_files)} info files in {dataset_dir}.")
+    split = input_path.name
+
+    names = set(os.listdir(input_path))
+    info_files = sorted(n for n in names if n.endswith("_info.json"))
+    print(f"Found {len(info_files)} info files in {dataset_dir}.", flush=True)
 
     all_caption_data = []
-    for info_file in info_files:
-        base_name = info_file.stem.replace("_info", "")
-        images = sorted(list(input_path.glob(f"{base_name}_*_im.jpg")))
-        for img_file in images:
-            try:
-                view_index = int(img_file.stem.split("_")[1])
-            except (IndexError, ValueError):
+    for idx, info_name in enumerate(info_files):
+        base_name = info_name.replace("_info.json", "")
+        info_path = str(input_path / info_name)
+        for view_index in range(10):
+            img_name = f"{base_name}_{view_index:02d}_im.jpg"
+            if img_name not in names:
                 continue
-            captions = generate_caption(str(info_file), view_index)
-            for caption in captions:
+            for caption in generate_caption(info_path, view_index):
                 all_caption_data.append({
-                    "image_path": str(img_file.relative_to(input_path.parent.parent)),
+                    "image_file": f"{split}/{img_name}",
                     "caption": caption,
                 })
+        if idx % 250 == 0:
+            print(f"{idx}/{len(info_files)}", flush=True)
 
-    output_file = input_path / "captions.json"
+    output_file = input_path / f"{split}_captions.json"
     with open(output_file, "w") as f:
-        json.dump(all_caption_data, f, indent=2)
-    print(f"Successfully saved {len(all_caption_data)} captions to {output_file}")
+        json.dump(all_caption_data, f)
+    print(f"Saved {len(all_caption_data)} captions to {output_file}", flush=True)
 
 def main():
     fire.Fire({"check": check_caption, "generate": generate_dataset})
