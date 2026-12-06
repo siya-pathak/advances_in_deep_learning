@@ -258,14 +258,56 @@ def generate_qa_pairs(info_path: str, view_index: int, img_width: int = 150, img
     qa = []
     karts = extract_kart_objects(info_path, view_index)
     track_name = extract_track_info(info_path)
+
+    ego = None
     for kart in karts:
-      if kart["is_center_kart"]:
-        ego = kart["kart_name"]
-        ego_x = kart["center"][0]
-        ego_y = kart["center"][1]
-        qa.append({"question": "What kart is the ego car?", "answer": ego})
-      if not kart["is_center_kart"]:
-        qa.append()
+        if kart["is_center_kart"]:
+            ego = kart
+            break
+
+    if ego is not None:
+        ego_name = ego["kart_name"]
+        ego_x, ego_y = ego["center"]
+        qa.append({"question": "What kart is the ego car?", "answer": ego_name})
+
+        left_count = 0
+        right_count = 0
+        front_count = 0
+        behind_count = 0
+        # Pass 2: compare every other kart to the ego
+        for kart in karts:
+            if kart["is_center_kart"]:
+                continue
+
+            kart_name = kart["kart_name"]
+            kart_x, kart_y = kart["center"]
+
+            right_or_left = "right" if kart_x > ego_x else "left"
+            front_or_behind = "in front of" if kart_y < ego_y else "behind"
+            if right_or_left == "right":
+                right_count += 1
+            else:
+                left_count += 1
+
+            if front_or_behind == "in front of":
+                front_count += 1
+            else:
+                behind_count += 1
+
+            qa.append({
+                "question": f"Is {kart_name} to the left or right of the ego car?",
+                "answer": right_or_left,
+            })
+            qa.append({
+                "question": f"Is {kart_name} in front of or behind the ego car?",
+                "answer": front_or_behind,
+            })
+    
+        qa.append({"question": "How many karts are to the left of the ego car?", "answer": str(left_count)})
+        qa.append({"question": "How many karts are to the right of the ego car?", "answer": str(right_count)})
+        qa.append({"question": "How many karts are in front of the ego car?", "answer": str(front_count)})
+        qa.append({"question": "How many karts are behind the ego car?", "answer": str(behind_count)})
+
 
     qa.append({"question": "How many karts are there in the scenario?", "answer": str(len(karts))})
     qa.append({"question": "What track is this?", "answer": track_name})
