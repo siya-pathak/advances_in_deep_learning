@@ -283,25 +283,19 @@ def generate_qa_pairs(info_path: str, view_index: int, img_width: int = 150, img
             kart_x, kart_y = kart["center"]
 
             right_or_left = "right" if kart_x > ego_x else "left"
-            front_or_behind = "in front of" if kart_y < ego_y else "behind"
+            front_or_back = "front" if kart_y < ego_y else "back"
             if right_or_left == "right":
                 right_count += 1
-            else:
+            else: 
                 left_count += 1
-
-            if front_or_behind == "in front of":
+            if front_or_back == "front":
                 front_count += 1
             else:
                 behind_count += 1
-
-            qa.append({
-                "question": f"Is {kart_name} to the left or right of the ego car?",
-                "answer": right_or_left,
-            })
-            qa.append({
-                "question": f"Is {kart_name} in front of or behind the ego car?",
-                "answer": front_or_behind,
-            })
+            
+            qa.append({"question": f"Is {kart_name} to the left or right of the ego car?", "answer": right_or_left})
+            qa.append({"question": f"Is {kart_name} in front of or behind the ego car?", "answer": front_or_back})
+            qa.append({"question": f"Where is {kart_name} relative to the ego car?", "answer": f"{front_or_back} and {right_or_left}"})
     
         qa.append({"question": "How many karts are to the left of the ego car?", "answer": str(left_count)})
         qa.append({"question": "How many karts are to the right of the ego car?", "answer": str(right_count)})
