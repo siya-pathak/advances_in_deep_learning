@@ -102,7 +102,10 @@ class CLIP(nn.Module):
         self.vision_encoder = vision_encoder
         self.text_encoder = text_encoder
         # TODO: implement the rest components
-        raise NotImplementedError("Not implemented")
+        vision_dim = vision_encoder.config.hidden_size   
+        text_dim = text_encoder.config.hidden_size       
+        self.vision_proj = nn.Linear(vision_dim, proj_dim, bias=False)
+        self.text_proj = nn.Linear(text_dim, proj_dim, bias=False)
 
     def encode_image(self, image: torch.Tensor) -> torch.Tensor:
         return self.vision_encoder(image)
@@ -180,7 +183,11 @@ class CLIP(nn.Module):
         Returns:
             TODO: think about the what values should be returned
         """
-        raise NotImplementedError("Not implemented")
+        image_features = self.vision_encoder(pixel_values)
+        text_features = self.text_encoder(
+            input_ids=input_ids,
+            attention_mask=attention_mask
+        )
 
 
 def compute_clip_loss(
