@@ -92,7 +92,7 @@ def draw_detections(
         print(f"Warning: View index {view_index} out of range for detections")
         return np.array(pil_image)
 
-    # Calculate scaling factors
+    # Calculate scaling factors, the images were annotated in some original width and height
     scale_x = img_width / ORIGINAL_WIDTH
     scale_y = img_height / ORIGINAL_HEIGHT
 
@@ -102,6 +102,8 @@ def draw_detections(
         class_id = int(class_id)
         track_id = int(track_id)
 
+        #For objects with `Class_ID = 1` (which represents karts), the second index in the detection object corresponds to the Kart ID.
+        #we only care for karts
         if class_id != 1:
             continue
 
@@ -114,7 +116,8 @@ def draw_detections(
         # Skip if bounding box is too small
         if (x2_scaled - x1_scaled) < min_box_size or (y2_scaled - y1_scaled) < min_box_size:
             continue
-
+        
+        #box outside the image entirely
         if x2_scaled < 0 or x1_scaled > img_width or y2_scaled < 0 or y1_scaled > img_height:
             continue
 
@@ -151,9 +154,58 @@ def extract_kart_objects(
         - center: (x, y) coordinates of the kart's center
         - is_center_kart: Boolean indicating if this is the kart closest to image center
     """
+    with open(info_path) as f:
+        info = json.load(f)
+    scale_x = img_width / ORIGINAL_WIDTH
+    scale_y = img_height / ORIGINAL_HEIGHT
 
-    raise NotImplementedError("Not implemented")
+    if view_index < len(info["detections"]):
+        frame_detections = info["detections"][view_index] #1 frame has 10 views each
+    else:
+        print(f"Warning: View index {view_index} out of range for detections")
+        return []
+    list_of_karts = [] #we need it to be list of objects
+    for detection in frame_detections:
 
+      class_id, track_id, x1, y1, x2, y2 = detection
+
+      if class_id != 1:
+        continue
+
+      instance_id = track_id
+
+      kart_name = info["karts"][track_id]
+
+      x1_scaled = int(x1 * scale_x)
+      y1_scaled = int(y1 * scale_y)
+      x2_scaled = int(x2 * scale_x)
+      y2_scaled = int(y2 * scale_y)
+      # Skip if bounding box is too small
+      if (x2_scaled - x1_scaled) < min_box_size or (y2_scaled - y1_scaled) < min_box_size:
+          continue
+      
+      #box outside the image entirely
+      if x2_scaled < 0 or x1_scaled > img_width or y2_scaled < 0 or y1_scaled > img_height:
+          continue
+
+      center_x = (x1_scaled + x2_scaled) / 2
+      center_y = (y1_scaled + y2_scaled) / 2
+
+      list_of_karts.append({
+          "instance_id": instance_id,
+          "kart_name": kart_name,
+          "center": (center_x, center_y),
+          "is_center_kart": False,  # decided below
+      })
+    if list_of_karts:
+      img_cx, img_cy = img_width / 2, img_height / 2
+      closest = min(
+          list_of_karts,
+          key=lambda k: (k["center"][0] - img_cx) ** 2 + (k["center"][1] - img_cy) ** 2, #call on each element of list of karts
+      )
+      closest["is_center_kart"] = True
+    return list_of_karts
+    
 
 def extract_track_info(info_path: str) -> str:
     """
@@ -166,7 +218,9 @@ def extract_track_info(info_path: str) -> str:
         Track name as a string
     """
 
-    raise NotImplementedError("Not implemented")
+    with open(info_path) as f:
+        info = json.load(f)
+    return info["track"]
 
 
 def generate_qa_pairs(info_path: str, view_index: int, img_width: int = 150, img_height: int = 100) -> list:
